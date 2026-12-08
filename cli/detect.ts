@@ -6,6 +6,7 @@ import { assertTokenizerBank, type TokenizerBank } from '@lmfpd/shared/tokenizer
 import { errorMessage, requestEndpoint } from '@lmfpd/shared/detect-request'
 import { runDetection } from '@lmfpd/shared/detect-run'
 import { parseOptions } from './detect-options'
+import { requestCodexCliSample } from './codex-cli'
 import { analyzeInput, loadChallenges, readDetector, readJson, serializeMultiResult, serializeResult, type ModelDetectionEntry } from './detect-run'
 import { startUpdateCheck } from './detect-update'
 import type { UpdateCheck } from './detect-update'
@@ -35,7 +36,10 @@ export async function runDetectionCommand(args: string[]) {
       await printHelp()
     } else {
       key = options.config.apiKey
-      if (!options.input) {
+      if (options.codexCli && process.platform === 'win32' && !options.codexCliPath.toLowerCase().endsWith('.exe')) {
+        throw new Error('Windows requires --codex-cli-path pointing to the native codex.exe; npm .cmd shims are not supported.')
+      }
+      if (!options.input && !options.codexCli) {
         for (const model of options.models) requestEndpoint({ ...options.config, model })
       }
       if (options.updateCheck && !options.input && !options.json && process.stdout.isTTY && !process.env.CI && process.env.TERM !== 'dumb') {
@@ -64,6 +68,10 @@ export async function runDetectionCommand(args: string[]) {
       process.on('SIGINT', cancel)
       process.on('SIGTERM', terminate)
       if (!options.json) display = createDisplay(options, bank.models.length, cancel, tokenizerBank)
+      const codexRequest = options.codexCli
+        ? (sampleOptions: Parameters<typeof requestCodexCliSample>[1], challenge: Parameters<typeof requestCodexCliSample>[2], signal: AbortSignal, update: Parameters<typeof requestCodexCliSample>[4]) =>
+            requestCodexCliSample(options.codexCliPath, sampleOptions, challenge, signal, update)
+        : undefined
       if (!options.input && options.models.length > 1) {
         const batchStartedAt = Date.now()
         const entries: ModelDetectionEntry[] = []
@@ -72,7 +80,7 @@ export async function runDetectionCommand(args: string[]) {
           const model = options.models[index]
           const modelOptions = { ...options, config: { ...options.config, model } }
           display?.setBatch({ index: index + 1, total: options.models.length, model, startedAt: batchStartedAt, entries })
-          const state = await runDetection(modelOptions, bank, detector, next => display?.update(next), abort.signal, challenges, tokenizerBank)
+          const state = await runDetection(modelOptions, bank, detector, next => display?.update(next), abort.signal, challenges, tokenizerBank, codexRequest)
           entries.push({ model, state })
           display?.setBatch({ index: index + 1, total: options.models.length, model, startedAt: batchStartedAt, entries })
           if (display) display.update(state)
@@ -89,7 +97,7 @@ export async function runDetectionCommand(args: string[]) {
         else if (entries.some(({ state }) => state.rounds.some(round => round.error))) process.exitCode = 1
       } else {
         const state = options.input ? await analyzeInput(options, bank, detector, tokenizerBank)
-          : await runDetection(options, bank, detector, state => display?.update(state), abort.signal, challenges, tokenizerBank)
+          : await runDetection(options, bank, detector, state => display?.update(state), abort.signal, challenges, tokenizerBank, codexRequest)
         if (display) display.update(state)
         else if (state.tokenizerWarning) process.stderr.write(`Warning: ${state.tokenizerWarning}\n`)
         const serialized = serializeResult(state, options, bank, tokenizerBank)

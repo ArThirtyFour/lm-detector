@@ -145,7 +145,10 @@ function buildResult(state: DetectionState, options: DetectOptions, bank: Bank, 
   const only = state.rounds.length === 1 ? state.rounds[0] : undefined
   return {
     schema: 'fpd-detection-v1', created_at: new Date(state.startedAt).toISOString(),
-    request: options.input ? undefined : { ...config, api: options.api, count: options.count, parallel: options.parallel, repeat: options.repeat,
+    request: options.input ? undefined : {
+      ...(options.codexCli ? { transport: 'codex-cli', model: config.model, effort: config.effort }
+        : { ...config, transport: 'api', api: options.api }),
+      count: options.count, parallel: options.parallel, repeat: options.repeat,
       strict: options.strict, timeout_seconds: options.timeoutMs / 1000, image: options.image, tokenizer: options.tokenizer,
       max_probes: options.tokenizer ? options.maxProbes : undefined },
     bank: { reference_sha256: bank.reference_sha256, models: bank.models.length },
