@@ -107,7 +107,7 @@ const proxyTransport = (proxy:string):CompletionTransport => (url,config,body,si
  * does not allow browser CORS; the browser cannot tell them apart, so it gets its own code.
  */
 const directTransport:CompletionTransport = (url,config,body,signal) =>
-  fetch(url,{...directInit,method:'POST',headers:directHeaders(config,config.apiKey,config.format==='gemini'?config.stream??true:Boolean(body.stream)),body:JSON.stringify(browserBody(config,body)),signal})
+  fetch(url,{...directInit,method:'POST',headers:directHeaders(config,config.apiKey,config.format==='gemini'?config.stream??true:Boolean(body.stream),url),body:JSON.stringify(browserBody(config,body)),signal})
     .catch(error => {
       if (!(error instanceof TypeError)) throw error
       const code = isLocalApiUrl(new URL(url)) ? 'local_direct_network' : 'direct_network'

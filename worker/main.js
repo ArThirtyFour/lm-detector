@@ -180,6 +180,7 @@ export async function proxyRequest(request, options = {}) {
       if (body.speed !== undefined) headers.set('anthropic-beta', SPEED_BETA)
     } else if (format === 'gemini') headers.set('x-goog-api-key', authorization.slice(7))
     else headers.set('Authorization', authorization)
+    if (url.hostname === 'opencode.ai') headers.set('x-opencode-session', `ses_${crypto.randomUUID()}`)
 
     const upstream = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal, redirect: 'manual' })
     if (upstream.status >= 300 && upstream.status < 400) {
