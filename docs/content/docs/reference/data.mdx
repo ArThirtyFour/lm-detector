@@ -57,6 +57,15 @@ data
 ## 变更记录
 
 <Accordions type="multiple">
+  <Accordion title="2026-12-09 新增 Muse Ember 1.1" id="2026-12-09-muse-ember-1-1">
+    新增 `muse-ember-1.1` 的 36 条参考回答，参考库增至 83 个指纹身份、3,565 条回答。参考采样和两组固定评估均通过 OpenRouter 流式 Chat Completions 请求 `meta/muse-ember-1.1:free`，固定 `openrouter/meta`、关闭回退，推理档位为 `low`。36 条参考回答和 6 条评估回答均在首次尝试自然结束并通过校验，供应商均回报为 Meta。
+
+    新模型两组均排名第一，闭集置信度分别为 99.9828% 和 99.9947%，第二候选均为原版 `muse-ember`。原版的两组仍正确识别为原版。回放 164 个旧完整组，Top-1 命中从 151 组增至 152 组。唯一变化是 `deepseek-v4-flash-0731` 第 2 组从 `deepseek-v4-flash` 改判为正确型号。加入新模型后，固定评估完成 166/168 组、498/504 条回答，完整组命中 154/166。
+
+    重训的嵌套留出 Top-1 为 933/996，温度 τ 为 5.070，第一候选置信度的二元 NLL 为 0.1281、ECE 为 0.0117、AUC 为 0.9468。
+
+    [参考采样与入库收据](https://github.com/Ikaleio/lm-detector-collections/releases/download/muse-ember-1.1-openrouter-meta-low-20261209/muse-ember-1.1-openrouter-meta-low-20261209.tar.zst)（SHA-256 `89d9c8ed4d3ada05645bfe8e0db6c9688c5c5bf03cf1fc3bcb9246d1e3ee6433`） · [固定评估原始请求与回包](https://github.com/Ikaleio/lm-detector-collections/releases/download/muse-ember-1.1-openrouter-meta-low-20261209/holdout-muse-ember-1.1.tar.zst)（SHA-256 `98585f8126f57e731fb803584b6f9b3ea436a18c8f63de581ba335cf467aac45`）
+  </Accordion>
   <Accordion title="2026-12-05 新增 Qwen4 35B A3B" id="2026-12-05-qwen4-35b-a3b">
     新增 `qwen4-35b-a3b` 的 36 条固定挑战参考回答，参考库增至 82 个指纹身份、3,529 条回答。请求型号为 `qwen/qwen4-35b-a3b`，使用 OpenRouter Chat Completions 流式输出、`reasoning_effort=minimal` 和固定 `openrouter/alibaba` 官方供应商渠道，禁止回退。回包报告的供应商为 Alibaba。
 
