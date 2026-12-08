@@ -1,7 +1,7 @@
 import { Box, Text, render, useWindowSize } from 'ink'
 import terminalLink from 'terminal-link'
-import { TOKENIZER_MODEL } from '@fingerpoint/shared/tokenizer-posterior'
-import { PROBE_OUTPUT_TOKENS, PROBE_TIMEOUT_MS } from '@fingerpoint/shared/tokenizer-probe'
+import { TOKENIZER_MODEL } from '@lmfpd/shared/tokenizer-posterior'
+import { PROBE_OUTPUT_TOKENS, PROBE_TIMEOUT_MS } from '@lmfpd/shared/tokenizer-probe'
 
 const sections = [
   { title: 'CONNECTION', options: [
@@ -10,7 +10,7 @@ const sections = [
     ['--codex-cli', 'Sample through independent local codex exec processes instead of an HTTP API.'],
     ['--codex-cli-path PATH', 'Codex executable. Env: CODEX_CLI. Default: codex. Implies --codex-cli. Windows requires an explicit native codex.exe; .cmd shims are unsupported.'],
     ['-k, --apikey KEY', 'API key. Env: API_KEY. Flags override environment variables.'],
-    ['-a, --api TYPE', 'responses (default), chatcompletion, or message; any prefix or cc.'],
+    ['-a, --api TYPE', 'responses (default), chatcompletion, message, or gemini; any prefix or cc.'],
     ['-e, --effort LEVEL', 'Omitted by default. none/minimal/low/medium/high/xhigh/max, or any provider value. Tokenizer probes omit it for Messages.'],
     ['-t, --service-tier TIER', 'flex, default, fast, or ultrafast. Default sends nothing. Aliases: slow (flex), f (fast), uf (ultrafast). Messages sends speed; other APIs send service_tier.'],
     ['-ns, --no-stream', 'Use JSON instead of SSE. SSE is enabled by default.'],
@@ -58,7 +58,7 @@ const examples = [
 ] as const
 
 export function StarNote() {
-  return <Text dimColor><Text color="yellow">★</Text> Like FPD? Star it on GitHub: {terminalLink('github.com/Ikaleio/lm-detector', 'https://github.com/Ikaleio/lm-detector', { fallback: false })}</Text>
+  return <Text dimColor><Text color="yellow">★</Text> Like Dubias? Star it on GitHub: {terminalLink('github.com/Ikaleio/dubias', 'https://github.com/Ikaleio/dubias', { fallback: false })}</Text>
 }
 
 function Help() {
@@ -67,7 +67,7 @@ function Help() {
   const narrow = width < 65
   return <Box flexDirection="column" width={width} paddingX={1}>
     <Box borderStyle="round" borderColor="cyan" paddingX={1} flexDirection="column">
-      <Text><Text bold color="cyan">FPD</Text> / MODEL FINGERPOINT DETECTOR (<Text color="cyan">{terminalLink('lm.ikale.io', 'https://lm.ikale.io', { fallback: false })}</Text>)</Text>
+      <Text><Text bold color="cyan">Dubias</Text> / MODEL FINGERPRINT DETECTOR (<Text color="cyan">{terminalLink('lm.ikale.io', 'https://lm.ikale.io', { fallback: false })}</Text>)</Text>
       <Text dimColor>Model fingerprint detection and standalone tokenizer probing.</Text>
     </Box>
     <Box flexDirection="column" marginTop={1}>
@@ -97,9 +97,9 @@ function Help() {
       <Text bold color="cyan">HOW ROUNDS WORK</Text>
       <Text>Relaxed mode caps each sample at its requested number count. One or two valid samples can produce a ranking without confidence scores.</Text>
       <Text>Each round waits for all requested samples to settle before the next round starts. No automatic retries. Detection never enrolls samples.</Text>
-      <Text>With --tokenizer, FPD also sends short requests beside the first round. It reads the input token count from each usage report, identifies the upstream tokenizer, and checks it against --model. APIs that bill per request bill these requests.</Text>
+      <Text>With --tokenizer, Dubias also sends short requests beside the first round. It reads the input token count from each usage report, identifies the upstream tokenizer, and checks it against --model. APIs that bill per request bill these requests.</Text>
       <Text>The tokenizer result is reference only. The ranking never uses it and never waits for it. Many models share one tokenizer, so a match does not identify the model.</Text>
-      <Text>If the rounds finish first, FPD waits for the probe before it exits. q or Ctrl+C then stops the probe and keeps the round results.</Text>
+      <Text>If the rounds finish first, Dubias waits for the probe before it exits. q or Ctrl+C then stops the probe and keeps the round results.</Text>
       <Text dimColor>Use q or Ctrl+C to cancel. --base-url and --api-key are also accepted.</Text>
     </Box>
     <Box flexDirection="column" marginTop={1}>

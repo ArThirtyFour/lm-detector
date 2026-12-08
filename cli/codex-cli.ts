@@ -3,9 +3,9 @@ import { once } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { cleanText, errorMessage, minimumNumbers, type DetectionOptions, type Sample } from '@fingerpoint/shared/detect-request'
-import { parseNumbers } from '@fingerpoint/shared/fingerprint-core.js'
-import type { Challenge } from '@fingerpoint/shared/types'
+import { cleanText, errorMessage, minimumNumbers, type DetectionOptions, type Sample } from '@lmfpd/shared/detect-request'
+import { parseNumbers } from '@lmfpd/shared/fingerprint-core.js'
+import type { Challenge } from '@lmfpd/shared/types'
 
 interface ProcessResult {
   code: number | null

@@ -89,7 +89,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
         <Link to={home} className="fp-brand">
           <img src={brandLogo} alt="" width={32} height={32} className="fp-brand-mark" />
           <span className="fp-brand-text">
-            <span className="fp-brand-title">Fingerpoint Detector</span>
+            <span className="fp-brand-title">Dubias</span>
             <span className="fp-brand-byline">{text.brandLine}</span>
           </span>
         </Link>
@@ -102,7 +102,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
         <div className="fp-topbar-actions flex items-center gap-1 justify-self-end">
           <a className="fp-repository-link" href={repositoryUrl} target="_blank" rel="noopener noreferrer" aria-label={text.repository} title={text.repository}>
             <GitBranch className="size-4" aria-hidden="true" />
-            <span>Ikaleio/lm-detector</span>
+            <span>Ikaleio/dubias</span>
           </a>
           <a className="fp-repository-star" href={repositoryUrl} target="_blank" rel="noopener noreferrer" aria-label={text.star} title={text.star} onClick={markStarVisited}>
             <Star aria-hidden="true" />
