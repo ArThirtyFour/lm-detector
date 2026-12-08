@@ -57,6 +57,15 @@ Tokenizer classes are grouped by authoring lab and series. Tokenizers with ident
 ## Change log
 
 <Accordions type="multiple">
+  <Accordion title="2026-12-09 Add Muse Ember 1.1" id="2026-12-09-muse-ember-1-1">
+    The 36 reference answers for `muse-ember-1.1` bring the bank to 83 fingerprint identities and 3,565 answers. Both reference and holdout requests used OpenRouter streaming Chat Completions with `meta/muse-ember-1.1:free`, the pinned `openrouter/meta` route, fallback disabled, and `low` reasoning effort. All 36 reference answers and six holdout answers finished naturally and passed validation on the first attempt. Every response reported Meta as the provider.
+
+    Both new holdout groups ranked Muse Ember 1.1 first, with closed-set confidence of 99.9828% and 99.9947%. The original `muse-ember` ranked second in both groups and remained first in its own two groups. On the same 164 complete historical groups, top-1 hits rose from 151 to 152. Only `deepseek-v4-flash-0731` group 2 changed, from `deepseek-v4-flash` to the correct model. The full holdout now covers 166/168 groups and 498/504 answers, with 154/166 complete groups correct.
+
+    Retraining yielded 933/996 top-1 hits on the nested holdout, with temperature τ of 5.070. Top-candidate confidence had binary NLL of 0.1281, ECE of 0.0117, and AUC of 0.9468.
+
+    [Reference sampling and enrollment receipt](https://github.com/Ikaleio/lm-detector-collections/releases/download/muse-ember-1.1-openrouter-meta-low-20261209/muse-ember-1.1-openrouter-meta-low-20261209.tar.zst) (SHA-256 `89d9c8ed4d3ada05645bfe8e0db6c9688c5c5bf03cf1fc3bcb9246d1e3ee6433`) · [Raw holdout requests and responses](https://github.com/Ikaleio/lm-detector-collections/releases/download/muse-ember-1.1-openrouter-meta-low-20261209/holdout-muse-ember-1.1.tar.zst) (SHA-256 `98585f8126f57e731fb803584b6f9b3ea436a18c8f63de581ba335cf467aac45`)
+  </Accordion>
   <Accordion title="2026-12-05 Add Qwen4 35B A3B" id="2026-12-05-qwen4-35b-a3b">
     The 36 fixed-challenge reference answers for `qwen4-35b-a3b` bring the bank to 82 fingerprint identities and 3,529 answers. Requests used `qwen/qwen4-35b-a3b` through OpenRouter streaming Chat Completions with `reasoning_effort=minimal` and the fixed `openrouter/alibaba` provider route, with fallback disabled. Responses identified Alibaba as the provider.
 
