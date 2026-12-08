@@ -10,6 +10,9 @@ icon: Crosshair
 # Pass the connection settings explicitly
 npx lmfpd@latest -b https://api.example.com/v1 -k sk-xxx -m gpt-6-astra
 
+# Scan multiple models sequentially in one command (comma-separated or repeated -m)
+npx lmfpd@latest -b https://api.example.com/v1 -k sk-xxx -m gpt-6.2-sol,gpt-6-astra,claude-opus-5.5
+
 # Read the connection settings from the environment; use Chat Completions and set the reasoning effort
 npx lmfpd@latest -a cc -e high
 
@@ -41,7 +44,7 @@ npx lmfpd@latest -a cc --tokenizer
 | --- | --- | --- |
 | `-b, --baseurl URL` | Base URL or complete endpoint. The CLI adds the endpoint path if it is missing | `$BASE_URL` |
 | `-k, --apikey KEY` | API key | `$API_KEY` |
-| `-m, --model MODEL` | Model to request | `$MODEL` |
+| `-m, --model MODEL` | Model to request. Accepts a comma-separated list or repeated `-m` flags to scan multiple models sequentially | `$MODEL` |
 | `--codex-cli` | Sample through independent local `codex exec` processes instead of a compatible HTTP API | Off |
 | `--codex-cli-path PATH` | Codex executable. Implies `--codex-cli` | `$CODEX_CLI` or `codex` |
 | `-a, --api TYPE` | `responses`, `chatcompletion` (or `cc`), `message`, or `gemini`. Any prefix works | `responses` |
@@ -97,7 +100,7 @@ Each round generates `--count` random challenges with the shared challenge gener
 
 A naturally completed sample must contain at least `max(80, ceil(expected_count × 0.55))` valid numbers, matching the scorer. A refusal, provider error, or unfinished response is rejected unless relaxed mode already stopped it at the requested count. Failed samples remain visible and are preserved in the results.
 
-All samples in a round, including failed requests, must settle before the next round starts. The concurrency limit applies per round and is capped at the sample count. Detection does not retry automatically. A failed round does not prevent later rounds from running.
+All samples in a round, including failed requests, must settle before the next round starts. The concurrency limit applies per round and is capped at the sample count. Detection does not retry automatically. A failed round does not prevent later rounds from running. When multiple models are supplied, they run sequentially; the terminal shows a summary across models, and `--json` / `--output` write a `fpd-detection-batch-v1` report whose `results` array holds one `fpd-detection-v1` report per model.
 
 The timeout starts when each request is dispatched. For SSE, the first nonempty response-body chunk clears the timer, including a heartbeat or metadata event. Response headers alone do not clear it. No client deadline or Bun idle timeout remains after SSE starts. In JSON mode, the entire response must arrive before the deadline.
 

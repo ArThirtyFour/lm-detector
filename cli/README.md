@@ -42,7 +42,7 @@ Explicit flags override environment variables. Credentials do not appear in the 
 
 | Option | Behavior |
 | --- | --- |
-| `-m`, `--model` | Requested model. Reads `MODEL` if omitted. |
+| `-m`, `--model` | Requested model. Accepts a comma-separated list or repeated flags for sequential multi-model detection. Reads `MODEL` if omitted. |
 | `--codex-cli` | Use independent local `codex exec` processes instead of an HTTP API. |
 | `--codex-cli-path` | Codex executable. Reads `CODEX_CLI`, defaults to `codex`, and implies `--codex-cli`. |
 | `-k`, `--apikey` | API key. Reads `API_KEY` if omitted. |
@@ -104,7 +104,7 @@ A naturally completed sample must contain at least `max(80, ceil(expected_count 
 
 Relaxed mode can rank one or two valid samples, including when that is the requested count. Partial rankings have no confidence scores; confidence calibration requires three valid samples. Strict mode requires `--count 3`, disables the client count limit, waits for complete responses, and skips scoring unless all three samples succeed. When an answer runs past the requested count, the full text is saved and the ranking uses only its first `expected_count` valid integers. Combining `--strict` with `--count 1` or `--count 2` is rejected before any model requests. Provider token limits still apply. Failed samples remain visible and are preserved in saved results.
 
-All requested samples must settle before the next round starts, including failed requests. Each round uses its own concurrency limit, capped at the sample count. The CLI does not retry requests automatically. A failed round does not prevent later rounds from running.
+All requested samples must settle before the next round starts, including failed requests. Each round uses its own concurrency limit, capped at the sample count. The CLI does not retry requests automatically. A failed round does not prevent later rounds from running. When multiple models are given to `fpd detect` (for example `-m gpt-6.2-sol,gpt-6-astra,claude-opus-5.5`), models run sequentially; `--json` and `--output` write a `fpd-detection-batch-v1` report whose `results` array contains one `fpd-detection-v1` report per model.
 
 The timeout starts when each request is dispatched. For SSE, the first nonempty response-body chunk clears the timer, including a heartbeat or metadata event. Response headers alone do not clear it. No client deadline or Bun idle timeout remains after SSE starts. For JSON, the entire response must arrive before the deadline.
 

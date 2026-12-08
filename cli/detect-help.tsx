@@ -6,7 +6,7 @@ import { PROBE_OUTPUT_TOKENS, PROBE_TIMEOUT_MS } from '@lmfpd/shared/tokenizer-p
 const sections = [
   { title: 'CONNECTION', options: [
     ['-b, --baseurl URL', 'Base URL or complete endpoint. Env: BASE_URL.'],
-    ['-m, --model MODEL', 'Model to request. Env: MODEL.'],
+    ['-m, --model MODEL', 'Model to request. Comma-separated or repeated for sequential multi-model detection. Env: MODEL.'],
     ['--codex-cli', 'Sample through independent local codex exec processes instead of an HTTP API.'],
     ['--codex-cli-path PATH', 'Codex executable. Env: CODEX_CLI. Default: codex. Implies --codex-cli. Windows requires an explicit native codex.exe; .cmd shims are unsupported.'],
     ['-k, --apikey KEY', 'API key. Env: API_KEY. Flags override environment variables.'],
@@ -43,6 +43,7 @@ const sections = [
 
 const examples = [
   ['Detect a model with explicit credentials', 'npx lmfpd@latest -b https://api.example.com/v1 \\\n  -k sk-xxx -m gpt-6-astra'],
+  ['Scan multiple models sequentially in one command', 'npx lmfpd@latest -b https://api.example.com/v1 \\\n  -k sk-xxx -m gpt-6.2-sol,gpt-6-astra,claude-opus-5.5'],
   ['Repeat five rounds with three concurrent samples per round', 'npx lmfpd@latest -b https://api.example.com/v1 \\\n  -k sk-xxx -m gpt-6-astra -p 3 -n 5'],
   ['Use API_KEY, MODEL, and BASE_URL from your environment', 'npx lmfpd@latest -a chatcompletion -e high'],
   ['Rank with a single API request using environment credentials', 'npx lmfpd@latest --count 1'],

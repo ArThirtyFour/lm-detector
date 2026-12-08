@@ -10,6 +10,9 @@ icon: Crosshair
 # 显式传入连接参数
 npx lmfpd@latest -b https://api.example.com/v1 -k sk-xxx -m gpt-6-astra
 
+# 单命令依次扫描多个模型（逗号分隔或重复传入 -m）
+npx lmfpd@latest -b https://api.example.com/v1 -k sk-xxx -m gpt-6.2-sol,gpt-6-astra,claude-opus-5.5
+
 # 从环境变量读取连接参数；使用 Chat Completions 并设置推理强度
 npx lmfpd@latest -a cc -e high
 
@@ -41,7 +44,7 @@ npx lmfpd@latest -a cc --tokenizer
 | --- | --- | --- |
 | `-b, --baseurl URL` | Base URL 或完整端点；未写端点路径时自动补全 | `$BASE_URL` |
 | `-k, --apikey KEY` | API Key | `$API_KEY` |
-| `-m, --model MODEL` | 请求的模型名 | `$MODEL` |
+| `-m, --model MODEL` | 请求的模型名；支持逗号分隔或重复 `-m` 依次扫描多个模型 | `$MODEL` |
 | `--codex-cli` | 通过本机独立的 `codex exec` 进程采样，不请求兼容 API | 关闭 |
 | `--codex-cli-path PATH` | Codex 可执行文件路径，隐含 `--codex-cli` | `$CODEX_CLI` 或 `codex` |
 | `-a, --api TYPE` | `responses`、`chatcompletion`（或 `cc`）、`message` 或 `gemini`，可只写前缀 | `responses` |
@@ -97,7 +100,7 @@ Windows 下必须通过 `--codex-cli-path` 显式指向原生 `codex.exe`；不�
 
 自然结束的样本至少需要 `max(80, ceil(expected_count × 0.55))` 个有效数字，与评分器一致。拒答、供应商错误或未完成的响应会被拒绝，除非宽松模式已经在要求数量处停止它。失败的样本保持可见，并保存在结果中。
 
-每轮等全部样本结束（包括失败的请求）后才开始下一轮；并发上限按轮计算，不超过样本数。检测不自动重试，某轮失败不影响后续轮次。
+每轮等全部样本结束（包括失败的请求）后才开始下一轮；并发上限按轮计算，不超过样本数。检测不自动重试，某轮失败不影响后续轮次。传入多个模型时按顺序逐个扫描，终端下方汇总各模型结果，`--json` 和 `--output` 输出 `fpd-detection-batch-v1` 报告，其 `results` 数组保存每个模型的 `fpd-detection-v1` 结果。
 
 计时从每个请求发出时开始。SSE 的第一个非空响应体数据块（包括心跳或元数据事件）就会清除计时器，只收到响应头不算；SSE 开始后不再有客户端时限或 Bun 空闲超时。JSON 模式下整个响应都必须在时限内到达。
 
