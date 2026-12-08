@@ -215,6 +215,7 @@ export async function proxyRequest(request, options = {}) {
       } else if (format === 'gemini') headers.set('x-goog-api-key', authorization.slice(7))
       else headers.set('Authorization', authorization)
     }
+    if (url.hostname === 'opencode.ai') headers.set('x-opencode-session', `ses_${crypto.randomUUID()}`)
 
     const upstream = await fetch(url, listModels
       ? { method: 'GET', headers, signal, redirect: 'manual' }
