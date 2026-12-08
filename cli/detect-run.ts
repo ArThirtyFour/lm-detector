@@ -135,10 +135,15 @@ export async function analyzeInput(options: DetectOptions, bank: Bank, detector:
   return state
 }
 
-export function serializeResult(state: DetectionState, options: DetectOptions, bank: Bank, tokenizerBank?: TokenizerBank) {
-  const { apiKey, ...config } = options.config
+export interface ModelDetectionEntry {
+  model: string
+  state: DetectionState
+}
+
+function buildResult(state: DetectionState, options: DetectOptions, bank: Bank, tokenizerBank?: TokenizerBank) {
+  const { apiKey: _apiKey, ...config } = options.config
   const only = state.rounds.length === 1 ? state.rounds[0] : undefined
-  const result = {
+  return {
     schema: 'fpd-detection-v1', created_at: new Date(state.startedAt).toISOString(),
     request: options.input ? undefined : { ...config, api: options.api, count: options.count, parallel: options.parallel, repeat: options.repeat,
       strict: options.strict, timeout_seconds: options.timeoutMs / 1000, image: options.image, tokenizer: options.tokenizer,
@@ -153,6 +158,31 @@ export function serializeResult(state: DetectionState, options: DetectOptions, b
     // Preserve the single-round shape consumed by existing offline research commands.
     challenges: only?.challenges, outputs: only?.outputs, analysis: only?.analysis,
   }
-  return JSON.stringify(result, (_name, value) => typeof value === 'string' && apiKey
-    ? value.replaceAll(apiKey, '[REDACTED]') : value, 2) + '\n'
+}
+
+function stringifyRedacted(value: unknown, apiKey: string) {
+  return JSON.stringify(value, (_name, entry) => typeof entry === 'string' && apiKey
+    ? entry.replaceAll(apiKey, '[REDACTED]') : entry, 2) + '\n'
+}
+
+export function serializeResult(state: DetectionState, options: DetectOptions, bank: Bank, tokenizerBank?: TokenizerBank) {
+  return stringifyRedacted(buildResult(state, options, bank, tokenizerBank), options.config.apiKey)
+}
+
+export function serializeMultiResult(
+  entries: ModelDetectionEntry[], options: DetectOptions, bank: Bank, tokenizerBank?: TokenizerBank, startedAt = Date.now(),
+) {
+  const results = entries.map(({ model, state }) =>
+    buildResult(state, { ...options, config: { ...options.config, model } }, bank, tokenizerBank))
+  const batch = {
+    schema: 'fpd-detection-batch-v1',
+    created_at: new Date(startedAt).toISOString(),
+    bank: { reference_sha256: bank.reference_sha256, models: bank.models.length },
+    cancelled: entries.some(({ state }) => state.cancelled) || entries.length < options.models.length,
+    requested_models: options.models.length,
+    completed_models: entries.filter(({ state }) => state.finishedAt && !state.cancelled).length,
+    scored_models: entries.filter(({ state }) => state.rounds.some(round => round.analysis?.results.length)).length,
+    results,
+  }
+  return stringifyRedacted(batch, options.config.apiKey)
 }

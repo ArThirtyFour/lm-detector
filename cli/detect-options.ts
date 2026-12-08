@@ -19,6 +19,7 @@ export function parseApi(value: string): CliApi {
 
 export interface DetectOptions extends DetectionOptions {
   api: CliApi
+  models: string[]
   input?: string
   output?: string
   bank?: string
@@ -28,6 +29,11 @@ export interface DetectOptions extends DetectionOptions {
   tokenizerBank?: string
   /** Send each prompt as an image; `detect.ts` then loads `renderPrompt`. */
   image: boolean
+}
+
+function parseModels(values: string[] | undefined, envModel: string | undefined): string[] {
+  const raw = values?.length ? values : envModel ? [envModel] : []
+  return raw.flatMap(item => item.split(',')).map(item => item.trim()).filter(Boolean)
 }
 
 export function positiveInteger(value: string, name: string, maximum = Number.MAX_SAFE_INTEGER) {
@@ -41,7 +47,7 @@ export function positiveInteger(value: string, name: string, maximum = Number.MA
 export function parseOptions(args: string[], env = process.env, command: 'detect' | 'tokenizer' = 'detect'): DetectOptions | undefined {
   const standalone = command === 'tokenizer'
   const { values } = parseArgs({ args: args.map(arg => arg === '-ns' ? '--no-stream' : arg), options: {
-    model: { type: 'string', short: 'm' }, apikey: { type: 'string', short: 'k' }, baseurl: { type: 'string', short: 'b' },
+    model: { type: 'string', short: 'm', multiple: true }, apikey: { type: 'string', short: 'k' }, baseurl: { type: 'string', short: 'b' },
     api: { type: 'string', short: 'a' }, count: { type: 'string' }, parallel: { type: 'string', short: 'p' },
     repeat: { type: 'string', short: 'n' }, strict: { type: 'boolean', short: 's' },
     'no-stream': { type: 'boolean' }, timeout: { type: 'string' }, effort: { type: 'string', short: 'e' },
@@ -90,8 +96,15 @@ export function parseOptions(args: string[], env = process.env, command: 'detect
       ? `${names} ${verb} only to live detection. --input sends no requests. It shows the tokenizer probe saved in the file, if any. Remove ${names}.`
       : `${names} ${verb} only to the tokenizer probe. Add --tokenizer to run the probe, or remove ${names}.`)
   }
+  const models = parseModels(values.model, env.MODEL)
+  if (standalone && models.length > 1) {
+    throw new Error('fpd tokenizer checks one model at a time.')
+  }
+  if (values.input && models.length > 1) {
+    throw new Error('--input cannot be combined with multiple models.')
+  }
   const config: ApiConfig = {
-    model: (values.model ?? env.MODEL ?? '').trim(),
+    model: models[0] ?? '',
     apiKey: (values.apikey ?? values['api-key'] ?? env.API_KEY ?? '').trim(),
     baseUrl: (values.baseurl ?? values['base-url'] ?? env.BASE_URL ?? '').trim(),
     format: cliApiFormat(api),
@@ -105,7 +118,7 @@ export function parseOptions(args: string[], env = process.env, command: 'detect
     }
   }
   return {
-    config, api, count, parallel, repeat, timeoutMs: Math.round(timeout * 1000),
+    config, api, models, count, parallel, repeat, timeoutMs: Math.round(timeout * 1000),
     strict: !!values.strict, json: !!values.json,
     updateCheck: !values['no-update-check'] && !env.FPD_NO_UPDATE_CHECK && !env.NO_UPDATE_NOTIFIER,
     input: values.input, output: values.output, bank: values.bank, challenges: values.challenges,
