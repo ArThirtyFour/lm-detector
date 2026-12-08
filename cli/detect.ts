@@ -1,11 +1,12 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import type { Bank } from '@fingerpoint/shared/types'
-import { supportsSharedDetector } from '@fingerpoint/shared/shared-detector'
-import { assertTokenizerBank, type TokenizerBank } from '@fingerpoint/shared/tokenizer-bank'
-import { errorMessage, requestEndpoint } from '@fingerpoint/shared/detect-request'
-import { runDetection } from '@fingerpoint/shared/detect-run'
+import type { Bank } from '@lmfpd/shared/types'
+import { supportsSharedDetector } from '@lmfpd/shared/shared-detector'
+import { assertTokenizerBank, type TokenizerBank } from '@lmfpd/shared/tokenizer-bank'
+import { errorMessage, requestEndpoint } from '@lmfpd/shared/detect-request'
+import { runDetection } from '@lmfpd/shared/detect-run'
 import { parseOptions } from './detect-options'
+import { requestCodexCliSample } from './codex-cli'
 import { analyzeInput, loadChallenges, readDetector, readJson, serializeResult } from './detect-run'
 import { startUpdateCheck } from './detect-update'
 import type { UpdateCheck } from './detect-update'
@@ -35,7 +36,10 @@ export async function runDetectionCommand(args: string[]) {
       await printHelp()
     } else {
       key = options.config.apiKey
-      if (!options.input) requestEndpoint(options.config)
+      if (options.codexCli && process.platform === 'win32' && !options.codexCliPath.toLowerCase().endsWith('.exe')) {
+        throw new Error('Windows requires --codex-cli-path pointing to the native codex.exe; npm .cmd shims are not supported.')
+      }
+      if (!options.input && !options.codexCli) requestEndpoint(options.config)
       if (options.updateCheck && !options.input && !options.json && process.stdout.isTTY && !process.env.CI && process.env.TERM !== 'dumb') {
         stopUpdateCheck = startUpdateCheck()
       }
@@ -45,7 +49,7 @@ export async function runDetectionCommand(args: string[]) {
         loadChallenges(options.challenges, options.count),
         // --input reads a saved probe without requests, so it always needs the bank to recompute it.
         options.tokenizer || options.input ? readJson(options.tokenizerBank ?? fileURLToPath(new URL('../data/tokenizer_bank.json', import.meta.url))) : undefined,
-        options.image ? import('@fingerpoint/shared/prompt-image').then(async ({ PROMPT_FONT_URL, promptRenderer }) =>
+        options.image ? import('@lmfpd/shared/prompt-image').then(async ({ PROMPT_FONT_URL, promptRenderer }) =>
           promptRenderer(new Uint8Array(await readFile(fileURLToPath(PROMPT_FONT_URL))).buffer)) : undefined,
       ])
       options.renderPrompt = renderPrompt
@@ -63,7 +67,9 @@ export async function runDetectionCommand(args: string[]) {
       process.on('SIGTERM', terminate)
       if (!options.json) display = createDisplay(options, bank.models.length, cancel, tokenizerBank)
       const state = options.input ? await analyzeInput(options, bank, detector, tokenizerBank)
-        : await runDetection(options, bank, detector, state => display?.update(state), abort.signal, challenges, tokenizerBank)
+        : await runDetection(options, bank, detector, state => display?.update(state), abort.signal, challenges, tokenizerBank,
+          options.codexCli ? (sampleOptions, challenge, signal, update) =>
+            requestCodexCliSample(options.codexCliPath, sampleOptions, challenge, signal, update) : undefined)
       if (display) display.update(state)
       else if (state.tokenizerWarning) process.stderr.write(`Warning: ${state.tokenizerWarning}\n`)
       const serialized = serializeResult(state, options, bank, tokenizerBank)

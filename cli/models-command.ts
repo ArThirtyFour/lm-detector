@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util'
-import { directModelsTransport, fetchModelList, type ListedModel } from '@fingerpoint/shared/model-list'
-import type { ApiConfig } from '@fingerpoint/shared/types'
+import { directModelsTransport, fetchModelList, type ListedModel } from '@lmfpd/shared/model-list'
+import type { ApiConfig } from '@lmfpd/shared/types'
+import { cliApiFormat, parseApi } from './detect-options'
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
@@ -26,14 +27,11 @@ export async function runModelsCommand(args: string[]) {
     printModelsHelp()
     return
   }
-  const apiInput = (values.api ?? 'responses').toLowerCase()
-  const api = apiInput === 'cc' ? 'chatcompletion'
-    : (['responses', 'chatcompletion', 'message'] as const).find(name => name.startsWith(apiInput))
-  if (!apiInput || !api) throw new Error('--api must be a prefix of responses, chatcompletion, or message (or cc).')
+  const api = parseApi(values.api ?? 'responses')
   const config: Pick<ApiConfig, 'baseUrl' | 'apiKey' | 'format'> = {
     baseUrl: text(values.baseurl ?? values['base-url'] ?? process.env.BASE_URL),
     apiKey: text(values.apikey ?? values['api-key'] ?? process.env.API_KEY),
-    format: api === 'message' ? 'anthropic' : api === 'chatcompletion' ? 'openai' : 'responses',
+    format: cliApiFormat(api),
   }
   if (!config.baseUrl) throw new Error('Set --baseurl or the BASE_URL environment variable.')
   if (!config.apiKey) throw new Error('Set --apikey or the API_KEY environment variable.')
@@ -64,13 +62,13 @@ function printModelsHelp() {
     'fpd models — list models from GET /models using the configured API.',
     '',
     'Usage:',
-    '  fpd models -b URL -k KEY [-a responses|chatcompletion|message] [--json]',
+    '  fpd models -b URL -k KEY [-a responses|chatcompletion|message|gemini] [--json]',
     '',
     'Options:',
     '  -b, --baseurl URL   Base URL or complete endpoint. Env: BASE_URL.',
     '  -k, --apikey KEY    API key. Env: API_KEY.',
-    '  -a, --api TYPE      responses (default), chatcompletion, or message; any prefix or cc.',
-    '                      Messages uses x-api-key and anthropic-version headers.',
+    '  -a, --api TYPE      responses (default), chatcompletion, message, or gemini; any prefix or cc.',
+    '                      Messages uses x-api-key and anthropic-version; Gemini uses x-goog-api-key.',
     '  --json              Write JSON to stdout.',
     '  -h, --help          Show this help.',
     '',

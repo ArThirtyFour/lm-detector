@@ -1,9 +1,10 @@
-import { sendsSpeed, SPEED_BETA } from '@fingerpoint/shared/completion-request'
-import type { ApiConfig } from '@fingerpoint/shared/types'
+import { completionHeaders } from '@lmfpd/shared/completion-request'
+import type { ApiConfig } from '@lmfpd/shared/types'
 
 const CHECK_TIMEOUT_MS = 8000
 const SETTING_KEY = 'fingerpoint-proxy-v1'
-const PROXY_SERVICE = 'fingerpoint-api-proxy'
+/** Workers deployed before the Dubias rename still answer with the old service name. */
+const PROXY_SERVICES: unknown[] = ['dubias-api-proxy', 'fingerpoint-api-proxy']
 /** A dummy credential with the real header names: preflights carry names only, and a 401 without a model run is the expected answer. */
 const CHECK_KEY = 'sk-cors-check'
 
@@ -11,14 +12,11 @@ type HeaderConfig = Pick<ApiConfig, 'format' | 'serviceTier'>
 
 /** Headers of a direct request. The auto check and the real call share this function, so their header names always match. */
 export function directHeaders(config: HeaderConfig, apiKey: string, stream: boolean): Record<string, string> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: stream ? 'text/event-stream' : 'application/json' }
+  const headers = completionHeaders(config, apiKey, stream)
   if (config.format === 'anthropic') {
-    headers['x-api-key'] = apiKey
-    headers['anthropic-version'] = '2023-06-01'
     // Anthropic answers browser requests only when the client opts in with this header.
     headers['anthropic-dangerous-direct-browser-access'] = 'true'
-    if (sendsSpeed(config)) headers['anthropic-beta'] = SPEED_BETA
-  } else headers.Authorization = `Bearer ${apiKey}`
+  }
   return headers
 }
 
@@ -93,5 +91,5 @@ export async function checkProxy(endpoint: string): Promise<ProxyHealth> {
   }
   const body: unknown = await response.json().catch(() => null)
   const service = typeof body === 'object' && body !== null && 'service' in body ? body.service : null
-  return response.ok && service === PROXY_SERVICE ? 'ok' : 'invalid'
+  return response.ok && PROXY_SERVICES.includes(service) ? 'ok' : 'invalid'
 }

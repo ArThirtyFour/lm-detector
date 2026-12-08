@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ChevronDown, Loader2 } from 'lucide-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { modelListFailure, resolveReasoningEfforts, type ListedModel } from '@fingerpoint/shared/model-list'
+import { modelListFailure, resolveReasoningEfforts, type ListedModel } from '@lmfpd/shared/model-list'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
@@ -314,22 +314,28 @@ function modelListDetailText(error: unknown): string {
 
 export function EffortSuggestions({
   model,
+  format,
   models,
   effort,
   disabled,
   onChange,
 }: {
   model: string
+  format: WebApiConfig['format']
   models: ListedModel[] | null
   effort: string
   disabled: boolean
   onChange: (effort: string) => void
 }) {
   const { t } = useI18n()
+  const gemini = format === 'gemini'
   const id = model.trim()
   const listed = models?.find(entry => entry.id === id)
-  const resolved = listed ?? (id ? { id, ...toListed(id) } : null)
+  const resolved = listed ?? (id ? { id, ...toListed(id, format) } : null)
   const efforts = resolved?.efforts ?? []
+  const defaultEfforts = gemini
+    ? ['minimal', 'low', 'medium', 'high', 'xhigh']
+    : ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
   if (!efforts.length || !resolved) {
     return (
       <Field>
@@ -347,8 +353,8 @@ export function EffortSuggestions({
           onBlur={() => onChange(effort.trim())}
           aria-describedby="api-effort-help"
         />
-        <datalist id="api-efforts">{['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].map(value => <option key={value} value={value} />)}</datalist>
-        <FieldDescription id="api-effort-help">{t('api.effortHelp')}</FieldDescription>
+        <datalist id="api-efforts">{defaultEfforts.map(value => <option key={value} value={value} />)}</datalist>
+        <FieldDescription id="api-effort-help">{t(gemini ? 'api.geminiEffortHelp' : 'api.effortHelp')}</FieldDescription>
       </Field>
     )
   }
@@ -393,7 +399,7 @@ export function EffortSuggestions({
   )
 }
 
-function toListed(id: string): Pick<ListedModel, 'efforts' | 'effortSource'> {
-  const { efforts, source } = resolveReasoningEfforts(id)
+function toListed(id: string, format: WebApiConfig['format']): Pick<ListedModel, 'efforts' | 'effortSource'> {
+  const { efforts, source } = resolveReasoningEfforts(id, undefined, format)
   return { efforts, effortSource: source }
 }

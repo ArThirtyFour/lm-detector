@@ -1,5 +1,5 @@
 // Package lmfpd identifies which language model wrote a reply from the numbers it picks. It scores saved replies,
-// generates challenges, and runs one live detection round against an OpenAI- or Anthropic-compatible API.
+// generates challenges, and runs one live detection round against an OpenAI, Anthropic, or Gemini API.
 package lmfpd
 
 import (
@@ -30,6 +30,7 @@ const (
 	APIResponses       API = "responses"
 	APIChatCompletions API = "chat_completions"
 	APIMessages        API = "messages"
+	APIGemini          API = "gemini"
 )
 
 // DetectConfig configures a live request. Zero values select the defaults.
@@ -314,8 +315,8 @@ func (d *Detector) scoreRound(result *DetectResult, strict bool) {
 	}
 }
 
-// GenerateChallenges returns count random challenges, 1 to 3, in one of five languages, each asking for a distinct
-// count from 292 to 332.
+// GenerateChallenges returns count random challenges, 1 to 3, in one of the supported languages, each asking for a
+// distinct count from 292 to 332.
 func GenerateChallenges(count int) ([]Challenge, error) {
 	if count < 1 || count > 3 {
 		return nil, errors.New("count must be an integer from 1 to 3.")
@@ -339,7 +340,7 @@ func BuildRequest(config DetectConfig, prompt string) (*Request, error) {
 	if err != nil {
 		return nil, err
 	}
-	return buildRequest(opts, prompt), nil
+	return buildRequest(opts, prompt)
 }
 
 func ptr[T any](v T) *T { return &v }

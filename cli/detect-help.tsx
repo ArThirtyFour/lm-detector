@@ -1,14 +1,16 @@
 import { Box, Text, render, useWindowSize } from 'ink'
 import terminalLink from 'terminal-link'
-import { TOKENIZER_MODEL } from '@fingerpoint/shared/tokenizer-posterior'
-import { PROBE_OUTPUT_TOKENS, PROBE_TIMEOUT_MS } from '@fingerpoint/shared/tokenizer-probe'
+import { TOKENIZER_MODEL } from '@lmfpd/shared/tokenizer-posterior'
+import { PROBE_OUTPUT_TOKENS, PROBE_TIMEOUT_MS } from '@lmfpd/shared/tokenizer-probe'
 
 const sections = [
   { title: 'CONNECTION', options: [
     ['-b, --baseurl URL', 'Base URL or complete endpoint. Env: BASE_URL.'],
     ['-m, --model MODEL', 'Model to request. Env: MODEL.'],
+    ['--codex-cli', 'Sample through independent local codex exec processes instead of an HTTP API.'],
+    ['--codex-cli-path PATH', 'Codex executable. Env: CODEX_CLI. Default: codex. Implies --codex-cli. Windows requires an explicit native codex.exe; .cmd shims are unsupported.'],
     ['-k, --apikey KEY', 'API key. Env: API_KEY. Flags override environment variables.'],
-    ['-a, --api TYPE', 'responses (default), chatcompletion, or message; any prefix or cc.'],
+    ['-a, --api TYPE', 'responses (default), chatcompletion, message, or gemini; any prefix or cc.'],
     ['-e, --effort LEVEL', 'Omitted by default. none/minimal/low/medium/high/xhigh/max, or any provider value. Tokenizer probes omit it for Messages.'],
     ['-t, --service-tier TIER', 'flex, default, fast, or ultrafast. Default sends nothing. Aliases: slow (flex), f (fast), uf (ultrafast). Messages sends speed; other APIs send service_tier.'],
     ['-ns, --no-stream', 'Use JSON instead of SSE. SSE is enabled by default.'],
@@ -20,7 +22,7 @@ const sections = [
     ['-s, --strict', 'Disable automatic truncation. Require --count 3 and all three complete, valid responses.'],
     ['--challenges FILE', 'Reuse saved challenges for every round. Array length must match --count.'],
     ['--bank FILE', 'Use a custom reference bank.'],
-    ['--timeout SECONDS', 'Sample deadline: 120 by default. First byte for SSE, with no deadline after SSE starts; the entire response for JSON. An added tokenizer probe keeps its own 90-second deadline.'],
+    ['--timeout SECONDS', 'Sample deadline: 120 by default. First byte for SSE, the entire response for JSON, or the entire codex exec process. An added tokenizer probe keeps its own 90-second deadline.'],
     ['--image', 'Image mode: send each prompt as a PNG with a generic instruction, so relays cannot route by prompt keywords. Off by default. Needs image input; the reference bank was sampled with text prompts.'],
     ['--tokenizer', 'Also run the tokenizer probe beside the first round. Off by default. The ranking is unchanged. Uses --max-probes and --tokenizer-bank below.'],
     ['--no-update-check', 'Disable background update checks. Env: FPD_NO_UPDATE_CHECK=1. Applies to detection.'],
@@ -44,6 +46,7 @@ const examples = [
   ['Repeat five rounds with three concurrent samples per round', 'npx lmfpd@latest -b https://api.example.com/v1 \\\n  -k sk-xxx -m gpt-6-astra -p 3 -n 5'],
   ['Use API_KEY, MODEL, and BASE_URL from your environment', 'npx lmfpd@latest -a chatcompletion -e high'],
   ['Rank with a single API request using environment credentials', 'npx lmfpd@latest --count 1'],
+  ['Sample through the local Codex CLI without an API key', 'npx lmfpd@latest --codex-cli -m gpt-6.2-sol -e low'],
   ['Require complete responses and disable streaming', 'npx lmfpd@latest -s -ns --timeout 180 --output result.json'],
   ['Analyze a saved report without calling a model', 'npx lmfpd@latest --input result.json --json'],
   ['Send the prompts as images instead of text', 'npx lmfpd@latest -a message --image'],
@@ -55,7 +58,7 @@ const examples = [
 ] as const
 
 export function StarNote() {
-  return <Text dimColor><Text color="yellow">★</Text> Like FPD? Star it on GitHub: {terminalLink('github.com/Ikaleio/lm-detector', 'https://github.com/Ikaleio/lm-detector', { fallback: false })}</Text>
+  return <Text dimColor><Text color="yellow">★</Text> Like Dubias? Star it on GitHub: {terminalLink('github.com/Ikaleio/dubias', 'https://github.com/Ikaleio/dubias', { fallback: false })}</Text>
 }
 
 function Help() {
@@ -64,12 +67,13 @@ function Help() {
   const narrow = width < 65
   return <Box flexDirection="column" width={width} paddingX={1}>
     <Box borderStyle="round" borderColor="cyan" paddingX={1} flexDirection="column">
-      <Text><Text bold color="cyan">FPD</Text> / MODEL FINGERPOINT DETECTOR (<Text color="cyan">{terminalLink('lm.ikale.io', 'https://lm.ikale.io', { fallback: false })}</Text>)</Text>
+      <Text><Text bold color="cyan">Dubias</Text> / MODEL FINGERPRINT DETECTOR (<Text color="cyan">{terminalLink('lm.ikale.io', 'https://lm.ikale.io', { fallback: false })}</Text>)</Text>
       <Text dimColor>Model fingerprint detection and standalone tokenizer probing.</Text>
     </Box>
     <Box flexDirection="column" marginTop={1}>
       <Text bold color="cyan">USAGE</Text>
       <Text>npx lmfpd@latest -b URL -k KEY -m MODEL [options]</Text>
+      <Text>npx lmfpd@latest --codex-cli -m MODEL [options]</Text>
       <Text>fpd tokenizer -b URL -k KEY -m MODEL [options]</Text>
       <Text>fpd tokenizer --input FILE [--json]</Text>
       <Text dimColor>With npm: npx lmfpd@latest [command] [options]</Text>
@@ -94,9 +98,9 @@ function Help() {
       <Text bold color="cyan">HOW ROUNDS WORK</Text>
       <Text>Relaxed mode caps each sample at its requested number count. One or two valid samples can produce a ranking without confidence scores.</Text>
       <Text>Each round waits for all requested samples to settle before the next round starts. No automatic retries. Detection never enrolls samples.</Text>
-      <Text>With --tokenizer, FPD also sends short requests beside the first round. It reads the input token count from each usage report, identifies the upstream tokenizer, and checks it against --model. APIs that bill per request bill these requests.</Text>
+      <Text>With --tokenizer, Dubias also sends short requests beside the first round. It reads the input token count from each usage report, identifies the upstream tokenizer, and checks it against --model. APIs that bill per request bill these requests.</Text>
       <Text>The tokenizer result is reference only. The ranking never uses it and never waits for it. Many models share one tokenizer, so a match does not identify the model.</Text>
-      <Text>If the rounds finish first, FPD waits for the probe before it exits. q or Ctrl+C then stops the probe and keeps the round results.</Text>
+      <Text>If the rounds finish first, Dubias waits for the probe before it exits. q or Ctrl+C then stops the probe and keeps the round results.</Text>
       <Text dimColor>Use q or Ctrl+C to cancel. --base-url and --api-key are also accepted.</Text>
     </Box>
     <Box flexDirection="column" marginTop={1}>

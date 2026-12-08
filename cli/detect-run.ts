@@ -1,15 +1,15 @@
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { decodeDetector } from '@fingerpoint/shared/detector-codec'
-import { minimumNumbers } from '@fingerpoint/shared/detect-request'
-import { scoreRound, type DetectionState, type Round } from '@fingerpoint/shared/detect-run'
-import { parseNumbers } from '@fingerpoint/shared/fingerprint-core.js'
-import type { SharedDetector } from '@fingerpoint/shared/shared-detector'
-import type { TokenizerBank } from '@fingerpoint/shared/tokenizer-bank'
-import { tokenizerPosterior, tokenizerVerdict, type TokenizerObservation } from '@fingerpoint/shared/tokenizer-posterior'
-import { tokenizerReport, type TokenizerRun } from '@fingerpoint/shared/tokenizer-probe'
-import type { Bank, Challenge, Output } from '@fingerpoint/shared/types'
+import { decodeDetector } from '@lmfpd/shared/detector-codec'
+import { minimumNumbers } from '@lmfpd/shared/detect-request'
+import { scoreRound, type DetectionState, type Round } from '@lmfpd/shared/detect-run'
+import { parseNumbers } from '@lmfpd/shared/fingerprint-core.js'
+import type { SharedDetector } from '@lmfpd/shared/shared-detector'
+import type { TokenizerBank } from '@lmfpd/shared/tokenizer-bank'
+import { tokenizerPosterior, tokenizerVerdict, type TokenizerObservation } from '@lmfpd/shared/tokenizer-posterior'
+import { tokenizerReport, type TokenizerRun } from '@lmfpd/shared/tokenizer-probe'
+import type { Bank, Challenge, Output } from '@lmfpd/shared/types'
 import type { DetectOptions } from './detect-options'
 
 export async function readJson(path: string): Promise<unknown> {
@@ -61,7 +61,7 @@ export function savedProbe(source: Record<string, unknown> | undefined, tokenize
   const baselines = observations.filter(item => item.probe === null).map(item => item.tokens)
   const request = source?.request as { model?: unknown } | undefined
   const claimed = model || (typeof saved.model === 'string' ? saved.model : typeof request?.model === 'string' ? request.model : '')
-  const warning = skipped ? `The tokenizer bank has no probe text with the ID${missing.size === 1 ? '' : 's'} ${[...missing].join(', ')}. FPD skipped ${skipped} saved count${skipped === 1 ? '' : 's'}.`
+  const warning = skipped ? `The tokenizer bank has no probe text with the ID${missing.size === 1 ? '' : 's'} ${[...missing].join(', ')}. Dubias skipped ${skipped} saved count${skipped === 1 ? '' : 's'}.`
     + (posterior?.answered ? '' : ' No probe text count remains, so there is no tokenizer result.') : undefined
   return {
     model: claimed, warning,
@@ -140,7 +140,10 @@ export function serializeResult(state: DetectionState, options: DetectOptions, b
   const only = state.rounds.length === 1 ? state.rounds[0] : undefined
   const result = {
     schema: 'fpd-detection-v1', created_at: new Date(state.startedAt).toISOString(),
-    request: options.input ? undefined : { ...config, api: options.api, count: options.count, parallel: options.parallel, repeat: options.repeat,
+    request: options.input ? undefined : {
+      ...(options.codexCli ? { transport: 'codex-cli', model: config.model, effort: config.effort }
+        : { ...config, transport: 'api', api: options.api }),
+      count: options.count, parallel: options.parallel, repeat: options.repeat,
       strict: options.strict, timeout_seconds: options.timeoutMs / 1000, image: options.image, tokenizer: options.tokenizer,
       max_probes: options.tokenizer ? options.maxProbes : undefined },
     bank: { reference_sha256: bank.reference_sha256, models: bank.models.length },

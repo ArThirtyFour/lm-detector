@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="./web/public/branding/logo.png" alt="LM Fingerpoint Detector" width="512" height="512" />
+<img src="./web/public/branding/logo.png" alt="Dubias" width="512" height="512" />
 
-# LM Fingerpoint Detector
+# Dubias
 
 **让模型随手写几百个整数，识别 API 背后的大语言模型**
 
@@ -25,7 +25,7 @@
 
 ## 简介
 
-中转站或第三方 API 声称提供某个模型，实际接入的可能是另一个模型。LM Fingerpoint Detector 用一个与语义无关的任务核对这一点：让模型凭第一反应写出约 300 个 1–355 之间的整数。语言模型写出的“随机数”并不均匀，每个模型偏好的数值、区间和末位数字相对稳定。检测器把这组分布与参考库比对，给出最接近的候选模型。
+中转站或第三方 API 声称提供某个模型，实际接入的可能是另一个模型。Dubias 用一个与语义无关的任务核对这一点：让模型凭第一反应写出约 300 个 1–355 之间的整数。语言模型写出的“随机数”并不均匀，每个模型偏好的数值、区间和末位数字相对稳定。检测器把这组分布与参考库比对，给出最接近的候选模型。
 
 - **三种入口**：[网页](https://lm.ikale.io)支持手动粘贴和直连 API；命令行 `fpd` 提供实时终端界面、多轮检测和 JSON 输出；[SDK](https://lm.ikale.io/docs/sdk) 让 TypeScript、Rust、Go 和 Python 程序直接给回答评分或检测 API 渠道，结果与命令行一致。
 - **三种协议**：OpenAI Responses、Chat Completions 和 Anthropic Messages，默认使用 SSE 流式响应。
@@ -49,14 +49,19 @@ npx lmfpd@latest -b https://api.example.com/v1 -k sk-xxx -m gpt-6-astra
 
 # Bun ≥ 1.4.4
 bunx --bun lmfpd@latest -b https://api.example.com/v1 -k sk-xxx -m gpt-6-astra
+
+# 本机 Codex CLI（无需 API Key）
+npx lmfpd@latest --codex-cli -m gpt-6.2-sol -e low
 ```
+
+Windows 下 Codex CLI 模式需用 `--codex-cli-path` 显式指定原生 `codex.exe`，不支持 npm 的 `.cmd` shim。
 
 **SDK**：在自己的程序里评分或检测，四种语言功能相同：
 
 ```sh
 npm install lmfpd-sdk                                  # TypeScript（Node.js ≥ 22 / Bun ≥ 1.4.4）
 cargo add lmfpd                                        # Rust
-go get github.com/Ikaleio/lm-detector/sdk/go@latest    # Go ≥ 1.23
+go get github.com/Ikaleio/dubias/sdk/go@latest    # Go ≥ 1.23
 pip install lmfpd                                      # Python ≥ 3.10
 ```
 

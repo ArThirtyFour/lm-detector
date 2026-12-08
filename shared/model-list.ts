@@ -13,9 +13,13 @@ const CLASSIC_O_SERIES = ['low', 'medium', 'high'] as const
 const LOW_HIGH = ['low', 'high'] as const
 // Parameters that accept effort values (reasoning_effort, reasoning.effort, or output_config.effort).
 // include_reasoning, thinking, and thinking_budget are not effort enums and must not unlock those suggestions.
-const REASONING_PARAMETERS = new Set([
-  'reasoning', 'reasoning_effort', 'effort',
-])
+const DEFAULT_REASONING_PARAMETERS = new Set(['reasoning', 'reasoning_effort', 'effort'])
+const FORMAT_REASONING_PARAMETERS: Record<ApiConfig['format'], ReadonlySet<string>> = {
+  openai: new Set(['reasoning_effort']),
+  responses: new Set(['reasoning', 'reasoning_effort', 'effort']),
+  anthropic: new Set(['effort', 'reasoning_effort']),
+  gemini: new Set(['reasoning', 'reasoning_effort', 'effort']),
+}
 
 export type EffortSource = 'api' | 'fallback' | 'none'
 
@@ -63,7 +67,7 @@ export function modelsEndpoint(baseUrl: string): string {
     }
   }
   if (base.endsWith('/models')) return base
-  if (stripped || base.endsWith('/v1')) return `${base}/models`
+  if (stripped || /\/v\d+(?:alpha|beta)?$/i.test(base)) return `${base}/models`
   return `${base}/v1/models`
 }
 
@@ -80,6 +84,8 @@ export const directModelsTransport: ModelsTransport = (url, config, signal, page
   if (config.format === 'anthropic') {
     if (config.apiKey) headers['x-api-key'] = config.apiKey
     headers['anthropic-version'] = '2023-06-01'
+  } else if (config.format === 'gemini') {
+    if (config.apiKey) headers['x-goog-api-key'] = config.apiKey
   } else if (config.apiKey) {
     headers.Authorization = `Bearer ${config.apiKey}`
   }
@@ -104,7 +110,7 @@ export async function fetchModelList(
   try {
     for (let i = 0; i < MAX_PAGES && models.length < MAX_MODELS; i++) {
       const response = await transport(url, config, combined, page)
-      const { models: batch, next } = await readModelListResponse(response, modelsPageUrl(url, page))
+      const { models: batch, next } = await readModelListResponse(response, modelsPageUrl(url, page), config.format)
       for (const model of batch) {
         if (seen.has(model.id)) continue
         seen.add(model.id)
@@ -136,9 +142,9 @@ export async function fetchModelList(
 }
 
 /** Parses one /models JSON body into listed models and an optional next-page cursor. */
-export function parseModelList(payload: unknown): { models: ListedModel[]; next?: ModelListPage } {
+export function parseModelList(payload: unknown, format?: ApiConfig['format']): { models: ListedModel[]; next?: ModelListPage } {
   const items = modelItems(payload)
-  const models = items.map(listedModel).filter((model): model is ListedModel => model !== null)
+  const models = items.map(item => listedModel(item, format)).filter((model): model is ListedModel => model !== null)
   return { models, next: paginationCursor(payload) }
 }
 
@@ -146,16 +152,16 @@ export function parseModelList(payload: unknown): { models: ListedModel[]; next?
  * Resolves reasoning-effort options for a model id, preferring explicit API fields on `raw` when present,
  * otherwise the built-in name table.
  */
-export function resolveReasoningEfforts(id: string, raw?: unknown): { efforts: string[]; source: EffortSource } {
+export function resolveReasoningEfforts(id: string, raw?: unknown, format?: ApiConfig['format']): { efforts: string[]; source: EffortSource } {
   const record = isObject(raw) ? raw : undefined
   const fromApi = record ? effortsFromApi(record) : undefined
   if (fromApi?.length) return { efforts: fromApi, source: 'api' }
-  if (record && parameterList(record) && !supportsReasoningParameter(record)) {
+  if (record && parameterList(record) && !supportsReasoningParameter(record, format)) {
     return { efforts: [], source: 'none' }
   }
   const fallback = fallbackReasoningEfforts(id)
   if (fallback.length) return { efforts: fallback, source: 'fallback' }
-  if (record && supportsReasoningParameter(record)) {
+  if (record && supportsReasoningParameter(record, format)) {
     return { efforts: [...GENERIC_EFFORTS], source: 'fallback' }
   }
   return { efforts: [], source: 'none' }
@@ -190,7 +196,7 @@ export function fallbackReasoningEfforts(id: string): string[] {
   return []
 }
 
-async function readModelListResponse(response: Response, requestUrl: string): Promise<{ models: ListedModel[]; next?: ModelListPage }> {
+async function readModelListResponse(response: Response, requestUrl: string, format?: ApiConfig['format']): Promise<{ models: ListedModel[]; next?: ModelListPage }> {
   let body: unknown
   try { body = await response.json() } catch {
     if (!response.ok) {
@@ -207,7 +213,7 @@ async function readModelListResponse(response: Response, requestUrl: string): Pr
         : 'http'
     throw httpFailure(response.status, `HTTP ${response.status}：${message}`, code, requestUrl, bodyExcerpt(body))
   }
-  const parsed = parseModelList(body)
+  const parsed = parseModelList(body, format)
   if (isEmptyPayload(body) && !parsed.models.length) {
     // A successful HTML/JSON wrapper with no list is treated as empty; the caller shows that state.
   }
@@ -253,19 +259,19 @@ function modelItems(payload: unknown): unknown[] {
   return []
 }
 
-function listedModel(item: unknown): ListedModel | null {
+function listedModel(item: unknown, format?: ApiConfig['format']): ListedModel | null {
   if (typeof item === 'string') {
     const id = item.trim()
     if (!id) return null
-    const { efforts, source } = resolveReasoningEfforts(id)
+    const { efforts, source } = resolveReasoningEfforts(id, undefined, format)
     return { id, efforts, effortSource: source }
   }
   if (!isObject(item)) return null
-  const id = stringValue(item.id) || stringValue(item.model) || stringValue(item.model_id) || stringValue(item.modelId)
+  const id = stringValue(item.id) || stringValue(item.model) || stringValue(item.model_id) || stringValue(item.modelId) || stringValue(item.name)
   if (!id) return null
-  const display = stringValue(item.display_name) || stringValue(item.name) || stringValue(item.model_name)
+  const display = stringValue(item.display_name) || stringValue(item.displayName) || stringValue(item.name) || stringValue(item.model_name)
   const ownedBy = stringValue(item.owned_by) || stringValue(item.ownedBy) || stringValue(item.publisher)
-  const { efforts, source } = resolveReasoningEfforts(id, item)
+  const { efforts, source } = resolveReasoningEfforts(id, item, format)
   return {
     id,
     name: display && display !== id ? display : undefined,
@@ -281,8 +287,12 @@ function paginationCursor(payload: unknown): ModelListPage | undefined {
   if ((payload.has_more === true || payload.hasMore === true) && lastId) return { afterId: lastId, param: 'after_id' }
   const startingAfter = stringValue(payload.starting_after) || stringValue(payload.startingAfter)
   if (startingAfter) return { afterId: startingAfter, param: 'starting_after' }
-  const next = stringValue(payload.next_page_token) || stringValue(payload.next_cursor) || stringValue(payload.next)
-  if (next && !/^https?:/i.test(next)) return { afterId: next, param: 'after_id' }
+  const nextPageToken = stringValue(payload.next_page_token)
+  if (nextPageToken && !/^https?:/i.test(nextPageToken)) return { afterId: nextPageToken, param: 'page_token' }
+  const nextPageTokenCamel = stringValue(payload.nextPageToken)
+  if (nextPageTokenCamel && !/^https?:/i.test(nextPageTokenCamel)) return { afterId: nextPageTokenCamel, param: 'pageToken' }
+  const nextCursor = stringValue(payload.next_cursor)
+  if (nextCursor && !/^https?:/i.test(nextCursor)) return { afterId: nextCursor, param: 'cursor' }
   return undefined
 }
 
@@ -339,10 +349,11 @@ function parameterList(item: Record<string, unknown>): string[] | undefined {
   return value.map(entry => typeof entry === 'string' ? entry : isObject(entry) ? stringValue(entry.name) || stringValue(entry.id) : '').filter(Boolean)
 }
 
-function supportsReasoningParameter(item: Record<string, unknown>): boolean {
+function supportsReasoningParameter(item: Record<string, unknown>, format?: ApiConfig['format']): boolean {
   const parameters = parameterList(item)
   if (!parameters) return false
-  return parameters.some(parameter => REASONING_PARAMETERS.has(parameter.toLowerCase()))
+  const allowed = format ? FORMAT_REASONING_PARAMETERS[format] : DEFAULT_REASONING_PARAMETERS
+  return parameters.some(parameter => allowed.has(parameter.toLowerCase()))
 }
 
 function modelKey(id: string): string {

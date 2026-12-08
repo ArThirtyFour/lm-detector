@@ -20,7 +20,7 @@ import { docsHref } from '@/lib/docs'
 import { markStarVisited, REPOSITORY_URL } from '@/lib/star'
 import * as client from '@/lib/client'
 import { loadDetector } from '@/lib/detector'
-import type { Bank } from '@fingerpoint/shared/types'
+import type { Bank } from '@lmfpd/shared/types'
 
 const { commit, time: buildTime } = __BUILD__
 
@@ -122,9 +122,6 @@ export function AppShell({ detect }: { detect: ReactNode }) {
     observer.observe(nav)
     return () => observer.disconnect()
   }, [pathname, t])
-  useEffect(() => {
-    document.title = `${t(pathname.startsWith('/library') ? 'library.title' : 'detect.title')} · ${t('app.name')}`
-  }, [pathname, t])
   const links = [
     { to: '/', label: t('app.detect'), end: true },
     { to: '/library', label: t('app.library'), end: false },
@@ -179,7 +176,7 @@ export function AppShell({ detect }: { detect: ReactNode }) {
           <div className="fp-topbar-actions flex items-center gap-1 justify-self-end">
             <a className="fp-repository-link" href={REPOSITORY_URL} target="_blank" rel="noopener noreferrer" aria-label={t('app.repository')} title={t('app.repository')}>
               <GitBranch className="size-4" aria-hidden="true" />
-              <span>Ikaleio/lm-detector</span>
+              <span>Ikaleio/dubias</span>
             </a>
             <a className="fp-repository-star" href={REPOSITORY_URL} target="_blank" rel="noopener noreferrer" aria-label={t('app.star')} title={t('app.star')} onClick={markStarVisited}>
               <Star aria-hidden="true" />

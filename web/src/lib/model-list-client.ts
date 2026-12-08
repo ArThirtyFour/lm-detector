@@ -1,12 +1,12 @@
-import { coded } from '@fingerpoint/shared/detection'
-import { isLocalApiUrl } from '@fingerpoint/shared/api-url'
+import { coded } from '@lmfpd/shared/detection'
+import { isLocalApiUrl } from '@lmfpd/shared/api-url'
 import {
   fetchModelList,
   type ListedModel,
   type ModelListConfig,
   type ModelListPage,
   type ModelsTransport,
-} from '@fingerpoint/shared/model-list'
+} from '@lmfpd/shared/model-list'
 import type { Route } from '@/lib/client'
 import { connectionSetting, directHeaders, directInit, SITE_PROXY } from '@/lib/route'
 
@@ -21,6 +21,7 @@ function directModelsHeaders(config: ModelListConfig): Record<string, string> {
   if (!config.apiKey) {
     delete headers.Authorization
     delete headers['x-api-key']
+    delete headers['x-goog-api-key']
   }
   return headers
 }

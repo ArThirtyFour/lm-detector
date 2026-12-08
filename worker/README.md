@@ -1,10 +1,10 @@
-# Fingerpoint forwarding proxy
+# Dubias forwarding proxy
 
-Some LLM APIs refuse calls made from a web page, because of the browser's cross-origin rule (CORS). For such an API the Fingerpoint web app can send the request through a forwarding proxy, a server that passes the request on and streams the answer back. `main.js` in this directory is that proxy, written as a Cloudflare Worker, a small program that runs on Cloudflare's servers. It has no dependencies and no build step.
+Some LLM APIs refuse calls made from a web page, because of the browser's cross-origin rule (CORS). For such an API the Dubias web app can send the request through a forwarding proxy, a server that passes the request on and streams the answer back. `main.js` in this directory is that proxy, written as a Cloudflare Worker, a small program that runs on Cloudflare's servers. It has no dependencies and no build step.
 
-Deploy your own copy if you would rather have your API key pass through a server you control than through the proxy the site provides, or if you host the web app yourself on a site without server functions, such as GitHub Pages. You need a Cloudflare account. The Workers free plan allows 100,000 requests a day, which is plenty for personal checks, and [Cloudflare's limits page](https://developers.cloudflare.com/workers/platform/limits/) has the details. When you finish, you have a Worker address such as `https://fingerpoint-api-proxy.<subdomain>.workers.dev`, which you enter under Forwarding proxy → Own Worker in the API configuration of the web app.
+Deploy your own copy if you would rather have your API key pass through a server you control than through the proxy the site provides, or if you host the web app yourself on a site without server functions, such as GitHub Pages. You need a Cloudflare account. The Workers free plan allows 100,000 requests a day, which is plenty for personal checks, and [Cloudflare's limits page](https://developers.cloudflare.com/workers/platform/limits/) has the details. When you finish, you have a Worker address such as `https://dubias-api-proxy.<subdomain>.workers.dev`, which you enter under Forwarding proxy → Own Worker in the API configuration of the web app.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Ikaleio/lm-detector/tree/main/worker)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Ikaleio/dubias/tree/main/worker)
 
 ## Deploy
 
@@ -24,7 +24,7 @@ This fits anyone who already has a checkout of this repository, or who wants to 
 
 ## After deploying
 
-Open the Worker address in a browser. A working Worker answers `{"service":"fingerpoint-api-proxy","formats":["openai","responses","anthropic"],"list_models":true}`. Choose Connection → Own Worker in the web app, enter the address, and select Check proxy. Sampling, the tokenizer probe, and fetching the model list then go through that Worker.
+Open the Worker address in a browser. A working Worker answers `{"service":"dubias-api-proxy","formats":["openai","responses","anthropic","gemini"],"list_models":true}`. Choose Connection → Own Worker in the web app, enter the address, and select Check proxy. Sampling, the tokenizer probe, and fetching the model list then go through that Worker.
 
 ## Configuration
 
@@ -48,20 +48,23 @@ The Worker forwards no cookies and stores no keys, and cancelling a request in t
 | --- | --- |
 | HTTPS on port 443 only | Use the command line, which connects to the API directly and also accepts `http://` addresses. |
 | Public domain names only, with no IP addresses, `localhost`, `.local`, or `.internal` names | Use the command line. |
-| No credentials, query string, or fragment in the URL | Enter the key in the API Key field. If the API needs a query string, use the command line. |
-| Request bodies up to 128 KiB | Fingerpoint's own requests stay far below the limit. |
+| URLs omit credentials and fragments. Gemini streaming endpoints may include `?alt=sse` | Enter the key in the API Key field. The proxy adds `?alt=sse` to Gemini streaming requests. |
+| Request bodies up to 128 KiB | Dubias's own requests stay far below the limit. |
 | Redirects are not followed | Use the API's final address. |
 | Requests to the API time out after 250 seconds | Retry, or choose a faster model or a lower reasoning effort. |
 
 ## Request format
 
-Clients other than the web app can call the Worker too. `GET` returns the health check shown above, `OPTIONS` answers the browser's CORS preflight (204 for an allowed origin, 403 otherwise), and `POST` forwards an API request. A `POST` carries `Authorization: Bearer <API key>` and the JSON body `{ "url", "format", "body" }`, where `url` is the complete API endpoint. To list models, send the same `POST` with `"method": "GET"` and a `url` that ends in `/models`; `after_id` is an optional pagination cursor that the Worker adds as a query parameter, named `after_id` by default or `starting_after` when `after_param` is set to that name. JSON and streamed (SSE) responses come back unchanged. When the API answers with a success status but sends something else, usually a web page because the address has a wrong path, the Worker returns 502 with `"code": "upstream_not_api"` in its error object. For Messages requests, the Worker sends the key as `x-api-key` with `anthropic-version: 2023-06-01`, and adds `anthropic-beta: fast-mode-2026-02-01` when `body` contains `speed`. The full schema is in the [proxy API reference](https://lm.ikale.io/docs/en/reference/proxy-api).
+Clients other than the web app can call the Worker too. `GET` returns the health check shown above, `OPTIONS` answers the browser's CORS preflight (204 for an allowed origin, 403 otherwise), and `POST` forwards an API request. A `POST` carries `Authorization: Bearer <API key>` and the JSON body `{ "url", "format", "body" }`, where `url` is the complete API endpoint. To list models, send the same `POST` with `"method": "GET"` and a `url` that ends in `/models`; `after_id` is an optional pagination cursor that the Worker adds as a query parameter, named `after_id` by default or one of `starting_after`, `page_token`, `pageToken`, or `cursor` when `after_param` is set to that name. JSON and streamed (SSE) responses come back unchanged. When the API answers with a success status but sends something else, usually a web page because the address has a wrong path, the Worker returns 502 with `"code": "upstream_not_api"` in its error object. For Messages requests, the Worker sends the key as `x-api-key` with `anthropic-version: 2023-06-01`, and adds `anthropic-beta: fast-mode-2026-02-01` when `body` contains `speed`. The full schema is in the [proxy API reference](https://lm.ikale.io/docs/en/reference/proxy-api).
 
 | Protocol | `format` | `url` ends in | Command line `-a` |
 | --- | --- | --- | --- |
 | Chat Completions | `openai` | `/chat/completions` | `chatcompletion` (or `cc`) |
 | Responses | `responses` | `/responses` | `responses` |
 | Messages | `anthropic` | `/messages` | `message` |
+| Gemini API | `gemini` | `/models/{model}:generateContent` or `/models/{model}:streamGenerateContent` | `gemini` |
+
+For Gemini, send the native request with `contents`. The Worker sends the key in `x-goog-api-key` and adds `?alt=sse` to streaming endpoints.
 
 ## For maintainers
 
